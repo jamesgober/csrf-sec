@@ -7,6 +7,8 @@
     <sup>
         <a href="../README.md" title="Project Home"><b>HOME</b></a>
         <span>&nbsp;│&nbsp;</span>
+        <a href="./README.md" title="Documentation"><b>DOCS</b></a>
+        <span>&nbsp;│&nbsp;</span>
         <a href="./API.md" title="API"><b>API</b></a>
         <span>&nbsp;│&nbsp;</span>
         <span>PERFORMANCE</span>
@@ -104,5 +106,7 @@ These compare work per request, not equal designs. csrf-sec does more per token 
 | both together | `verify_at` 245 to 185 ns on Windows, 22% |
 | Origin parsing: first-colon scheme split, bit-set character classes, a byte-identical fast path for `own_origin` | `Referer` match 51 to 23 ns |
 | Cross-site requests consult only the allowlist | cross-site refusal 45 to 19 ns, and no parsing at all without an allowlist |
+
+Since 0.11.1 the tag comparison is crypt-io's `Tag::ct_eq` again: from crypt-io 1.7 it costs about 3.5 ns against 0.8 ns for the in-crate compare it replaced (one run, both side by side), so `verify` and `check` cost about 3 ns more than the figures above, which were taken before. The wipes moved to `crypt_io::wipe` at the same cost (1.7 ns for 64 bytes).
 
 Not taken: a user-space CSPRNG for pads. It would cut `issue` by about 20 ns on Linux, but the operating system's generator stays the only source of randomness in the crate (PLAN D-055).

@@ -2,17 +2,17 @@
 
 ## Supported Versions
 
-csrf-sec is in its 0.9 release-candidate line. Security fixes ship as
-patch releases (`0.9.Y`) on the latest line; there is no back-porting
+csrf-sec is in its 0.11 release-candidate line. Security fixes ship as
+patch releases (`0.11.Y`) on the latest line; there is no back-porting
 to older lines before 1.0.
 
 | Version | Supported |
 |---------|-----------|
-| `0.9.x` | yes (current) |
-| `< 0.9` | no |
+| `0.11.x` | yes (current) |
+| `< 0.11` | no |
 
 When 1.0 ships, the 1.x line will get security fixes as `1.x.Y` patch
-releases, and 0.9.x will be supported for three months after it.
+releases, and the last 0.x line will be supported for three months after it.
 
 ## Reporting a Vulnerability
 
