@@ -14,7 +14,7 @@
 
 use core::{fmt, ops::Deref};
 
-use crypt_io::mac;
+use crypt_io::{Tag, mac, wipe};
 
 use crate::{
     b64,
@@ -233,13 +233,6 @@ fn put_varint(out: &mut [u8], mut n: u64) -> usize {
     i + 1
 }
 
-/// Overwrite `bytes` with zeros in a way the optimizer keeps.
-#[inline]
-fn wipe(bytes: &mut [u8]) {
-    bytes.fill(0);
-    core::hint::black_box(bytes);
-}
-
 /// The 16-byte tag over `header | varint(len session) | varint(len scope) |
 /// session | scope`.
 fn compute_tag(subkey: &[u8; 32], header: &[u8], session: &[u8], scope: &[u8]) -> [u8; TAG_LEN] {
@@ -280,28 +273,12 @@ fn tag_matches(
     received: &[u8],
 ) -> bool {
     let mut expected = compute_tag(subkey, header, session, scope);
-    let matches = ct_eq16(&expected, received);
+    // `received` came from the client, so it is the side copied into a `Tag`
+    // (a `Copy` type that is never wiped); the expected tag stays here.
+    let matches = Tag::<TAG_LEN>::try_from(received).is_ok_and(|r| r.ct_eq(&expected));
     // A valid tag for this header and session: do not leave it behind.
     wipe(&mut expected);
     matches
-}
-
-/// Constant-time equality of a 16-byte tag with `received`.
-///
-/// One 128-bit XOR and one test of the result: no loop to exit early from and
-/// no branch on any byte, so the time does not depend on where the inputs
-/// differ. `black_box` keeps the optimizer from turning the comparison back
-/// into a byte-by-byte `memcmp`. (crypt-io's `Tag::ct_eq` gives the same
-/// guarantee through per-byte barriers and measured about 50 ns here, against
-/// about 1 ns for this; PLAN D-050.) Only the length is checked first, and it
-/// is public.
-#[inline]
-fn ct_eq16(expected: &[u8; TAG_LEN], received: &[u8]) -> bool {
-    let Ok(received) = <&[u8; TAG_LEN]>::try_from(received) else {
-        return false;
-    };
-    let diff = u128::from_ne_bytes(*expected) ^ u128::from_ne_bytes(*received);
-    core::hint::black_box(diff) == 0
 }
 
 /// Build, sign, mask, and encode a token of `layout`.
@@ -462,23 +439,30 @@ pub(crate) fn verify_session(
 
 #[cfg(test)]
 mod tests {
-    use super::{EPOCH, INLINE_MAC, Window, compute_tag, issued_at, put_varint};
+    use super::{
+        EPOCH, INLINE_MAC, TAG_LEN, Window, compute_tag, issued_at, put_varint, tag_matches,
+    };
     use crate::{Error, Reason};
 
     #[test]
-    fn test_ct_eq16_equal_unequal_and_wrong_length() {
-        let a = [7u8; 16];
-        assert!(super::ct_eq16(&a, &[7u8; 16]));
-        for i in 0..16 {
+    fn test_tag_matches_equal_unequal_and_wrong_length() {
+        let subkey = [3u8; 32];
+        let tag = compute_tag(&subkey, b"header", b"session", b"scope");
+        let check =
+            |received: &[u8]| tag_matches(&subkey, b"header", b"session", b"scope", received);
+        assert!(check(&tag));
+        for i in 0..TAG_LEN {
             for bit in 0..8 {
-                let mut b = a;
+                let mut b = tag;
                 b[i] ^= 1 << bit;
-                assert!(!super::ct_eq16(&a, &b), "byte {i} bit {bit}");
+                assert!(!check(&b), "byte {i} bit {bit}");
             }
         }
-        assert!(!super::ct_eq16(&a, &[7u8; 15]));
-        assert!(!super::ct_eq16(&a, &[7u8; 17]));
-        assert!(!super::ct_eq16(&a, &[]));
+        let mut long = [0u8; TAG_LEN + 1];
+        long[..TAG_LEN].copy_from_slice(&tag);
+        assert!(!check(&tag[..TAG_LEN - 1]));
+        assert!(!check(&long));
+        assert!(!check(&[]));
     }
 
     #[cfg(feature = "std")]

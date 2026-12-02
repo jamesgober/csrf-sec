@@ -13,6 +13,27 @@
 
 ---
 
+## [0.11.1] - 2026-11-29
+
+### Security
+
+- MAC buffers and the expected tag are wiped with `crypt_io::wipe`, a
+  volatile write that the optimizer cannot remove. The old wipe, `fill`
+  kept by `black_box`, was best effort. Same cost.
+
+### Changed
+
+- The tag comparison uses crypt-io's constant-time `Tag::ct_eq` instead of
+  an in-crate compare built on `black_box`. Since crypt-io 1.7 it takes
+  about 3.5 ns, so `verify` and `check` cost about 3 ns more.
+- crypt-io 1.7 or later is required.
+
+### Documentation
+
+- The README follows the portfolio format, with a troubleshooting section;
+  `docs/README.md` indexes the documents; `SECURITY.md` names 0.11 as the
+  supported line.
+
 ## [0.11.0] - 2026-11-11
 
 An independent review of 0.10.0 found no way to forge a token or a pass,
@@ -554,7 +575,8 @@ The scaffold and the plan. No functional code yet.
   keys and rotation, verdicts, threats T1-T15, architecture, ecosystem, open
   decisions, decision log), `dev/DIRECTIVES.md`, and `dev/ROADMAP.md`.
 
-[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/jamesgober/csrf-sec/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/jamesgober/csrf-sec/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/jamesgober/csrf-sec/compare/v0.9.4...v0.10.0
 [0.9.4]: https://github.com/jamesgober/csrf-sec/compare/v0.9.3...v0.9.4

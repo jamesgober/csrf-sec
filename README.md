@@ -3,45 +3,107 @@
     <br>
     <b>csrf-sec</b>
     <br>
-    <sub><sup>REQUEST-FORGERY PROTECTION</sup></sub>
+    <sub>
+        <sup>REQUEST-FORGERY PROTECTION</sup>
+    </sub>
 </h1>
 
-<div align="center">
-    <a href="https://crates.io/crates/csrf-sec"><img alt="Crates.io" src="https://img.shields.io/crates/v/csrf-sec"></a>
-    <a href="https://crates.io/crates/csrf-sec"><img alt="Downloads" src="https://img.shields.io/crates/d/csrf-sec?color=%230099ff"></a>
-    <a href="https://docs.rs/csrf-sec"><img alt="docs.rs" src="https://img.shields.io/docsrs/csrf-sec"></a>
-    <a href="https://github.com/jamesgober/csrf-sec/actions"><img alt="CI" src="https://github.com/jamesgober/csrf-sec/actions/workflows/ci.yml/badge.svg"></a>
+<p align="center">
+    <a href="https://crates.io/crates/csrf-sec"><img src="https://img.shields.io/crates/v/csrf-sec.svg" alt="Crates.io"></a>
+    <a href="https://crates.io/crates/csrf-sec" alt="Download"><img alt="Crates.io Downloads" src="https://img.shields.io/crates/d/csrf-sec?color=%230099ff"></a>
+    <a href="https://docs.rs/csrf-sec"><img src="https://docs.rs/csrf-sec/badge.svg" alt="Documentation"></a>
+    <a href="https://github.com/jamesgober/csrf-sec/actions"><img alt="GitHub CI" src="https://github.com/jamesgober/csrf-sec/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://github.com/rust-lang/rfcs/blob/master/text/2495-min-rust-version.md"><img alt="MSRV" src="https://img.shields.io/badge/MSRV-1.85%2B-blue"></a>
-</div>
+    <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue.svg" alt="License"></a>
+</p>
+
+<p align="center">
+    <b>CSRF protection for any Rust web stack.</b>
+    <br>
+    <i>An origin policy and a session-bound token, checked in one call.</i>
+</p>
 
 <br>
 
-<div align="left">
-    <p>
-        <strong>csrf-sec</strong> answers one question for every state-changing request: did this request come from our own page, for this session? It answers with independent checks, so one failing defence does not open the door: a request origin policy over the browser's Fetch Metadata and <code>Origin</code> headers, a signed token bound to the session and masked differently on every response, and cookie guidance for the session cookie.
-    </p>
-    <p>
-        It is protocol-free and stateless: adapters hand it plain values, and any node holding the key ring verifies any token, with nothing to store or replicate. Issuing and verifying allocate nothing and take no lock; a one-time token adds one call to the store you give it.
-    </p>
-    <br>
-    <hr>
-    <p>
-        <strong>MSRV is 1.85+</strong> (Rust 2024 edition). <code>#![forbid(unsafe_code)]</code>. <code>no_std</code> core (with <code>alloc</code>).
-    </p>
-    <blockquote>
-        <strong>Status: <code>0.11.0</code>, release candidate.</strong> Every feature is built, measured, attacked, checked against real browsers, and caught by mutation testing; three independent adversarial reviews found no way to forge a pass, every other finding is fixed, and the design is checked point by point against OWASP's CSRF guidance. <code>1.0</code> waits on the checklist in <a href="./dev/ROADMAP.md"><code>dev/ROADMAP.md</code></a>, the first real integration among it.
-    </blockquote>
-</div>
+<p>
+    <strong>csrf-sec</strong> answers one question for every state-changing request: did this request come from our own page, for this session? It answers with independent checks, so one failing defence does not open the door: a request origin policy over the browser's Fetch Metadata and <code>Origin</code> headers, a signed token bound to the session and masked differently on every response, and cookie guidance for the session cookie.
+</p>
 
-<hr>
+<p>
+    It is protocol-free and stateless: adapters hand it plain values, and any node holding the key ring verifies any token, with nothing to store or replicate. Issuing and verifying allocate nothing and take no lock; a one-time token adds one call to the store you give it.
+</p>
+
+<p>
+    <code>#![forbid(unsafe_code)]</code>, a <code>no_std</code> core (with <code>alloc</code>), and no async runtime.
+</p>
+
+---
+
+## Features
+
+### **Defences**
+- **Request origin policy** - `Sec-Fetch-Site: cross-site` on an unsafe request is refused unless its origin is allowlisted; without Fetch Metadata, `Origin` (then `Referer`) must match the site's own origin, which is configuration, checked at start-up.
+- **Signed, session-bound tokens** - keyed BLAKE3 over the session id (and optionally one action), a 128-bit tag compared in constant time; the session id never appears in the token.
+- **Per-response masking** - every page shows different token text from a fresh random pad, all of it valid, so compressed pages give nothing away.
+- **One-time tokens** for high-value actions, through a `NonceStore` you choose. The MAC is checked first, so a forged request can neither burn a user's token nor load a shared store.
+
+### **Operations**
+- **Three API tiers** - Tier 1: `Csrf::new`, `issue`, `check`. Tier 2: a `Binding` (scope, previous session) and a builder. Tier 3: explicit time and randomness, no `std` required.
+- **Rotation that logs nobody out** - signing, accepted (staged), and retired keys; two-step rotation for clusters; public key fingerprints to confirm every node holds the same ring.
+- **Accurate reasons** - a forged token is never reported as expired, and an expired real token never as forged. Each refusal carries a reason (`bad_mac`, `cross_site`, `expired`, ...) and a severity hint for logs and detection.
+- **Expiry is your choice** - twelve hours by default; `no_expiry()` makes a token live as long as its session.
+
+### **Reliability & Safety**
+- **Fail closed** - if the clock or the random generator fails, no token is issued; nothing panics.
+- **Zero allocation** on issue, verify, check, and every rejection path, asserted by a counting-allocator test on Linux, macOS, and Windows.
+- **Attacked, not just tested** - each of the fifteen threats in the plan has a test that plays the attacker; fuzz targets assert that nothing forged verifies; Welch t-tests show the tag comparison and the decoder take the same time whatever the data; mutation testing shows every change to the code is caught.
+- **Few dependencies** - `crypt-io` for keyed BLAKE3 and wiping, `mod-rand` for randomness.
+
+---
+
+## **Why csrf-sec?**
+
+### **Two defences, one call**
+`check` runs the origin policy and the token together. A browser that sends Fetch Metadata is judged in about a nanosecond; the token still has to verify, so a proxy that strips headers does not open the door.
+
+### **Stateless across a cluster**
+Any node with the key ring verifies any session token. There is no shared store, no replication, and no bottleneck; only one-time tokens use a store.
+
+### **Faster than the alternative**
+
+| Per request | csrf-sec | `csrf` 0.5 HMAC | `csrf` 0.5 AES-GCM | `csrf` 0.5 ChaCha20 |
+|---|---|---|---|---|
+| issue | **165 ns** | 530 ns | 1.11 µs | 3.34 µs |
+| verify | **141 ns** | 430 ns | 407 ns | 2.46 µs |
+
+Measured on the same machine and harness (`dev/bench-compare`). csrf-sec is also session-bound, masked per response, allocation-free, and never puts token values into errors; `csrf` 0.5 is none of those (details in `docs/PERFORMANCE.md`).
+
+### **Checked in real browsers**
+`examples/server.rs` is a complete adapter with no dependencies: run it and watch a real browser's cross-site post get refused.
+
+---
+
 <br>
 
 ## Installation
 
+Add to your `Cargo.toml`:
+
 ```toml
 [dependencies]
 csrf-sec = "0.11"
+
+# Without std (explicit time and randomness):
+csrf-sec = { version = "0.11", default-features = false }
 ```
+
+**Feature recommendations**:
+- **Most applications**: the default features (`std`: the system clock, OS randomness, and the Tier 1 and Tier 2 calls).
+- **`no_std` targets**: `default-features = false`, then the `_at` calls with your own clock and `RandomSource`.
+
+---
+
+<br>
 
 ## Quick Start
 
@@ -68,93 +130,134 @@ fn allowed(csrf: &Csrf, session_id: &str, headers: &HashMap<&str, &str>, submitt
 }
 ```
 
-A refusal carries a reason (`bad_mac`, `cross_site`, `expired`, ...) and a severity hint for your logs and detection layer; the client gets a plain 403.
+A refusal carries a reason and a severity hint for your logs and detection layer; the client gets a plain 403.
 
-<br>
-
-## How it works
+### **How it works**
 
 | Layer | Stops | Cost (measured) |
 |---|---|---|
-| **Request origin policy.** `Sec-Fetch-Site: cross-site` on an unsafe request is refused unless its origin is allowlisted; without Fetch Metadata, `Origin` (then `Referer`) must match this site. Script cannot forge these headers. | cross-site form posts, `Origin: null` tricks, top-level cross-site POST navigation | 1.3 ns on Fetch Metadata, 23 to 37 ns on `Origin` and `Referer` |
-| **Signed, session-bound token.** Keyed BLAKE3 over the session id (and optionally one action), 128-bit tag, compared in constant time; the session id never appears in the token. | forged and replayed-across-session tokens, tokens taken from another form | verify 110 ns, issue 112 ns |
-| **Per-response masking.** Every page shows different token text (fresh CSPRNG pad), all of it valid. | BREACH-style recovery from compressed pages | 28 ns per pad on Linux, 8 ns on Windows |
+| **Request origin policy.** Script cannot forge `Sec-Fetch-Site`, `Origin`, or `Referer`. | cross-site form posts, `Origin: null` tricks, top-level cross-site POST navigation | 1.3 ns on Fetch Metadata, 23 to 37 ns on `Origin` and `Referer` |
+| **Signed, session-bound token.** | forged and replayed-across-session tokens, tokens taken from another form | verify 110 ns, issue 112 ns |
+| **Per-response masking.** | BREACH-style recovery from compressed pages | 28 ns per pad on Linux, 8 ns on Windows |
 | **Cookie guidance.** `__Host-` prefix, `SameSite=Lax`, `Secure`, `HttpOnly` on the session cookie, applied by your cookie layer. Tokens are never compared to a cookie. | a sibling subdomain planting a session cookie (the prefix, not the MAC, stops this) | none |
 
-Measured on Linux (Ryzen 9 9950X3D); method and every number in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md). Zero allocation on issue, verify, check, and every rejection path, asserted by a counting-allocator test on Linux, macOS, and Windows.
+Measured on Linux (Ryzen 9 9950X3D); the method and every number are in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md).
 
-### Against the `csrf` crate
-
-| Per request | csrf-sec | `csrf` 0.5 HMAC | `csrf` 0.5 AES-GCM | `csrf` 0.5 ChaCha20 |
-|---|---|---|---|---|
-| issue | **165 ns** | 530 ns | 1.11 µs | 3.34 µs |
-| verify | **141 ns** | 430 ns | 407 ns | 2.46 µs |
-
-Measured, same machine and harness (`dev/bench-compare`). csrf-sec is also session-bound, masked per response, allocation-free, and never puts token values into errors; `csrf` 0.5 is none of those (details in `docs/PERFORMANCE.md`).
-
-<br>
-
-## Features
-
-- **Three API tiers.** Tier 1: `Csrf::new`, `issue`, `verify`, `check`. Tier 2: a `Binding` (scope, previous session) and a builder. Tier 3: explicit time and randomness, no `std` required.
-- **Accurate reasons.** The MAC is checked first, so a forged token is never reported as expired, and an expired real token is never reported as forged. A tab opened before login reports `stale_session` (benign), not `bad_mac` (forgery).
-- **One-time tokens** for high-value actions, through a `NonceStore` you choose. Issuing never touches the store, which records only used tokens; the MAC is checked first, so a forged request can neither burn a user's token nor load a shared store, and the in-memory store gives each session its own quota, so no one session can fill it for everyone else.
-- **Rotation that logs nobody out.** Signing, accepted (staged), and retired keys; two-step rotation for clusters, so no node ever sees a token from a key it does not know; public key fingerprints to confirm every node holds the same ring.
-- **Expiry is your choice.** Tokens expire after twelve hours by default; `no_expiry()` makes them live as long as their session, OWASP's per-session token.
-- **Stateless by default.** Any node with the key ring verifies any session token; no shared store, no replication, no bottleneck. Only one-time tokens use a store.
-- **Constant time where it matters.** The tag comparison and the base64url codec (no lookup tables); canonical text only, so any changed character fails.
-- **Fail closed.** If the clock or the random generator fails, no token is issued; nothing panics.
-- **Attacked, not just tested.** Each of the fifteen threats in the plan has a test that plays the attacker; fuzz targets assert that nothing forged verifies and that a changed token never passes; Welch t-tests show the tag comparison and the decoder take the same time whatever the data; mutation testing shows every change to the code is caught by a test.
-- **Checked in real browsers.** `examples/server.rs` is a complete adapter with no dependencies; run it and watch a real browser's cross-site post get refused.
-- **Ours.** No third-party runtime dependency of its own: keyed BLAKE3 through `crypt-io`, randomness through `mod-rand`. No async runtime.
-
-<br>
-
-## What it does not stop
+### **What it does not stop**
 
 Cross-site scripting defeats every CSRF defence, because script on the page can read the token; that is stopped by output encoding and a content security policy. Client-side CSRF, where your own script builds a request from attacker-controlled input (the URL fragment, `postMessage` data) and sends your token with it, is stopped only by never letting such input pick the method, endpoint, or body ([docs](./docs/API.md#single-page-applications)). Clickjacking is stopped by `frame-ancestors`. csrf-sec does not parse HTTP, manage sessions, or set cookies.
 
 <br>
 
-## Stability
+## **Status: Release Candidate**
 
-Before `1.0`, a minor release (`0.10`) may still change the API; patch releases (`0.9.x`) only add. `1.0` will freeze the public API until `2.0`. Within 1.x:
+**Current Version:** `0.11.1`, release candidate.
+**Target:** `1.0.0`, after the checklist in [`dev/ROADMAP.md`](./dev/ROADMAP.md), a real integration first among it.
 
-- **Additions only.** New methods, types, and builder settings may arrive in minor releases. Enums marked `#[non_exhaustive]` (`Reason`, `Error`, `StoreError`, `OriginCheck`, `KeyRole`, `Mode`, `MethodClass`, `FetchSite`) may gain variants, so match them with a wildcard arm; `NonceUse` may gain fields.
-- **The token format is frozen.** A token issued by any 1.x release verifies on any other 1.x release holding the same key and settings: both layouts (version 1, 59 characters; version 2, 102 characters), the MAC input, and the subkey labels in [Token format](./docs/API.md#token-format) stay as they are. A new layout would get a new version byte, and older versions would keep verifying.
-- **Reasons keep their names.** `Reason::as_str` values (`bad_mac`, `expired`, ...) are stable for logs and dashboards; severities may be retuned in a minor release.
-- **MSRV 1.85.** Raising it is a minor release, never a patch.
+**What's complete**:
+- **Origin policy and tokens** - Fetch Metadata, `Origin` and `Referer`, session-bound and scoped tokens, masking.
+- **One-time tokens** - the `NonceStore` contract, an in-memory store with per-session quotas, and a test that holds shared stores to the cluster rules.
+- **Rotation** - staged and retired keys, fingerprints.
+- **Verification** - attack tests per threat, fuzzing, timing tests, mutation testing, token vectors checked by an independent implementation, and the design checked point by point against OWASP's CSRF guidance.
 
-## Documentation
+**What's planned for v1.0.0**:
+- A real web framework integration, end to end.
+- A shared one-time store over a store several nodes reach.
+- Benchmarks, timing runs, and fuzzing repeated on the final commit.
 
-- [`docs/API.md`](./docs/API.md): the API by task, an adapter guide, and recipes (no server session, single-page apps, tenants, logging), every example compiled as a test.
-- [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md): measured costs of every call and rejection, and the comparison with the `csrf` crate.
-- [`docs/TEST_VECTORS.md`](./docs/TEST_VECTORS.md): fixed token vectors for both layouts, for checking another implementation of the format.
-- [`SECURITY.md`](./SECURITY.md): how to report a vulnerability privately.
-- [docs.rs/csrf-sec](https://docs.rs/csrf-sec): item reference.
-- [`dev/PLAN.md`](./dev/PLAN.md): the design, threats T1-T15 with defence and cost, and the decision log.
-- [`CHANGELOG.md`](./CHANGELOG.md).
+**Note on API stability**: before `1.0`, a minor release may still change the API, each with a migration note in `CHANGELOG.md`; patch releases only add. `1.0` freezes the API and the token format until `2.0`.
+
+---
+
+## **Documentation & Resources**
+
+### **Documentation**
+- **[Documentation Index](docs/README.md)** - where each document is
+- **[API Reference](docs/API.md)** - the API by task, an adapter guide, and recipes, every example compiled as a test
+- **[Performance](docs/PERFORMANCE.md)** - the cost of every call and rejection, and the comparison with the `csrf` crate
+- **[Test Vectors](docs/TEST_VECTORS.md)** - fixed tokens for both layouts, for checking another implementation of the format
+- **[Security Policy](SECURITY.md)** - how to report a vulnerability privately
+
+### **External Resources**
+- **[API Documentation](https://docs.rs/csrf-sec)** - the rustdoc
+- **[Crate Registry](https://crates.io/crates/csrf-sec)** - releases
+- **[Examples Directory](examples/)** - from three calls to a complete adapter
+- **[Benchmarks](benches/)** - issue, verify, check, and every rejection
+
+### **Getting Started Guides**
+- **[Protect a form](examples/basic.rs)** - Tier 1 in three calls
+- **[Scopes and rotation](examples/rotation.rs)** - scoped tokens, the stale-session window, and key rotation
+- **[A complete adapter](examples/server.rs)** - a small HTTP server and an attacker page on a second origin
+- **[Without std](examples/tier3.rs)** - explicit time and randomness
+
+### **Common Use Cases**
+- **Server-rendered forms**: `issue` into a hidden field (`FIELD_NAME`), `check` on the post.
+- **Single-page applications**: the token in a header (`HEADER_NAME`), `check` on every unsafe request.
+- **Login and sign-up forms**: a token bound to the pre-session (a guest session), checked before the session id changes; `previous_session` accepts tokens from tabs opened before the login.
+- **High-value actions**: a one-time token through `once(&store)`.
+
+---
+
+### **Troubleshooting**
+
+<details>
+  <summary><b>The build fails with <code>MissingOrigin</code>?</b></summary>
+    <p>The <code>Strict</code> and <code>PolicyOnly</code> modes compare each request's <code>Origin</code> with the site's own origin, so they need one: <code>Csrf::new(key, "https://example.com")</code>, or <code>Builder::own_origin</code>. It is a serialized origin: scheme, host, and a port if it is not the default, with no path and no trailing slash.</p>
+</details>
+
+<details>
+  <summary><b>Every post is refused as <code>origin_mismatch</code>?</b></summary>
+    <p>The configured origin does not match what the browser sends. Behind a proxy or on a non-default port, configure the origin the browser sees (<code>https://example.com:8443</code>), not the one the server listens on. Other origins that may post (a separate front end) go in <code>Builder::allow_origin</code>.</p>
+</details>
+
+<details>
+  <summary><b>One-time tokens fail as <code>forgotten</code> after a deploy?</b></summary>
+    <p>The in-memory store cannot vouch for tokens issued before it started, so it refuses them as <code>forgotten</code>, a benign reason: issue a fresh token. <code>MemoryStore::starting_at</code> with a persisted high-water mark avoids the one-minute start margin.</p>
+</details>
+
+<details>
+  <summary><b>A token works on the form but fails as <code>bad_mac</code> in the handler?</b></summary>
+    <p>The token was issued for a scope or session the check does not use. A scoped token must be checked with the same scope, and a token issued before login needs <code>previous_session</code> to verify after it.</p>
+</details>
+
+---
+
+### **Version Compatibility**
+- **Rust**: 1.85+ (edition 2024); raising the MSRV is a minor release, never a patch
+- **Edition**: 2024
+- **MSRV Policy**: once `v1.0.0` ships, the MSRV stays within the last 12 stable Rust releases
+- **API Stability**: pre-1.0. Within 1.x, only additions: enums marked `#[non_exhaustive]` (`Reason`, `Error`, `StoreError`, `OriginCheck`, `KeyRole`, `Mode`, `MethodClass`) may gain variants, so match them with a wildcard arm
+- **Token format**: frozen from 1.0. A token issued by any 1.x release verifies on any other holding the same key and settings ([Token format](./docs/API.md#token-format)); `Reason::as_str` names stay stable for logs and dashboards
+
+### **Development Setup**
+```bash
+git clone https://github.com/jamesgober/csrf-sec.git
+cd csrf-sec
+cargo test --all-features
+cargo bench
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
+## **Contributing**
+
+See [`dev/DIRECTIVES.md`](dev/DIRECTIVES.md) for the engineering standards and the definition of done. Before a pull request, `cargo fmt --all`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo test --all-features` must be clean.
 
 <hr>
-<br>
-
-## Contributing
-
-See <a href="./dev/DIRECTIVES.md"><code>dev/DIRECTIVES.md</code></a> for engineering standards and the definition of done. Before a PR: `cargo fmt --all`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo test --all-features` must be clean.
-
-<br>
 
 <div id="license">
     <h2>License</h2>
-    <p>Licensed under either of</p>
+    <p><b>csrf-sec</b> is dual-licensed under either of:</p>
     <ul>
-        <li><b>Apache License, Version 2.0</b> &mdash; <a href="./LICENSE-APACHE">LICENSE-APACHE</a></li>
-        <li><b>MIT License</b> &mdash; <a href="./LICENSE-MIT">LICENSE-MIT</a></li>
+        <li><b>Apache License, Version 2.0</b>, see <a href="./LICENSE-APACHE" title="Apache-2.0 License">LICENSE-APACHE</a> or <a href="http://www.apache.org/licenses/LICENSE-2.0" title="Apache-2.0 License" target="_blank">apache.org/licenses/LICENSE-2.0</a></li>
+        <li><b>MIT License</b>, see <a href="./LICENSE-MIT" title="MIT License">LICENSE-MIT</a> or <a href="https://opensource.org/licenses/MIT" title="MIT License" target="_blank">opensource.org/licenses/MIT</a></li>
     </ul>
     <p>at your option.</p>
+    <h3>Contribution</h3>
+    <p>Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in <b>csrf-sec</b> by you, as defined in the Apache-2.0 license, shall be dual-licensed as above, without any additional terms or conditions.</p>
+    <p>Unless required by applicable law or agreed to in writing, software distributed under the Licenses is distributed on an <b>"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND</b>, either express or implied.</p>
 </div>
 
 <div align="center">
   <h2></h2>
-  <sup>COPYRIGHT <small>&copy;</small> 2026 <strong>James Gober.</strong></sup>
+  <sup>COPYRIGHT <small>&copy;</small> 2026 <strong>JAMES GOBER.</strong></sup>
 </div>
