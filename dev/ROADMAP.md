@@ -131,7 +131,7 @@ An independent review of 0.10.0: no forgery, no pass forged; two low findings an
 
 **Checked again on the final commit**
 - [x] **A third adversarial review**, of everything since the second: no forgery; one replay after a configuration change (`no_expiry` moved the default one-time lifetime), one-time `GET` not checked, rotation grace for long one-time tokens, a clock bound, and doc gaps, all fixed test-first in 0.9.2 (`tests/review.rs`, `r3_*`; PLAN D-092 to D-097). Any code change after this needs its own review before 1.0.
-- [ ] **Long fuzzing**: hours per target, not the CI smoke run, with no finding. *Last run:* 0.9.3 source, three hours per target, no finding; repeat on the final commit if the source changes.
+- [ ] **Long fuzzing**: hours per target, not the CI smoke run, with no finding. *Last run:* 0.11.1 source, two hours per target, no finding (`verify` 521M executions, `mutate` 344M, `policy` 451M, `once` 69M); repeat on the final commit if the source changes.
 - [ ] **The full gate on the release commit**: all platforms and toolchains, mutation testing over the whole crate, the long constant-time run, benchmarks re-measured and `PERFORMANCE.md` updated, every doc claim still true.
 
 **Later, additive in 1.x** (not required for 1.0)
