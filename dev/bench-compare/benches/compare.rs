@@ -25,7 +25,7 @@ const SESSION: &str = "Q2xhc3NpY2FsIDQzLWNoYXJhY3RlciBzZXNzaW9uIGlk";
 
 fn issue(c: &mut Criterion) {
     let mut group = c.benchmark_group("issue");
-    let sec = Csrf::new(KEY).unwrap();
+    let sec = Csrf::new(KEY, "https://example.com").unwrap();
     group.bench_function("csrf-sec", |b| b.iter(|| sec.issue(black_box(SESSION)).unwrap()));
 
     fn pair<P: CsrfProtection>(p: &P) -> (String, String) {
@@ -43,7 +43,7 @@ fn issue(c: &mut Criterion) {
 
 fn verify(c: &mut Criterion) {
     let mut group = c.benchmark_group("verify");
-    let sec = Csrf::new(KEY).unwrap();
+    let sec = Csrf::new(KEY, "https://example.com").unwrap();
     let token = sec.issue(SESSION).unwrap();
     let binding = Binding::new(SESSION);
     group.bench_function("csrf-sec", |b| {
@@ -70,7 +70,7 @@ fn verify(c: &mut Criterion) {
 
 fn reject_forgery(c: &mut Criterion) {
     let mut group = c.benchmark_group("reject forged token");
-    let sec = Csrf::new(KEY).unwrap();
+    let sec = Csrf::new(KEY, "https://example.com").unwrap();
     let mut forged = sec.issue(SESSION).unwrap().as_str().as_bytes().to_vec();
     forged[40] ^= 1;
     let binding = Binding::new(SESSION);

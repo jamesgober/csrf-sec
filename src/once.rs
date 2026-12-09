@@ -277,13 +277,14 @@ mod memory {
     /// one-time lifetime plus skew (an hour and a minute by default).
     ///
     /// A dropped record is remembered by its expiry: a later use that expires
-    /// no later than a record already dropped is refused as already used,
-    /// since the store can no longer vouch for it. With a clock that only
+    /// no later than a record already dropped is refused as forgotten
+    /// ([`Reason::Forgotten`](crate::Reason::Forgotten)), since the store can
+    /// no longer vouch for it. With a clock that only
     /// moves forward this never refuses a valid token; it stops a token used,
     /// purged, and then presented again by a node whose clock stepped back.
     ///
     /// Memory lives in this process only. So that a restart cannot let a used
-    /// token pass again, the store refuses (as already used) every token issued
+    /// token pass again, the store refuses (as forgotten) every token issued
     /// at or before its start, and [`new`](Self::new) starts one minute ahead of
     /// the clock, which covers a clock that steps back by up to a minute across
     /// the restart. Where the clock can step back further, persist a
@@ -350,7 +351,7 @@ mod memory {
         }
 
         /// A store whose memory begins at `started_at` (unix seconds): tokens
-        /// issued at or before it are refused as already used.
+        /// issued at or before it are refused as forgotten.
         #[must_use]
         pub fn starting_at(capacity: usize, started_at: u64) -> Self {
             let shards = (0..SHARDS)

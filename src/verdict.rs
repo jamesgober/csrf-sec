@@ -63,7 +63,9 @@ pub enum Reason {
     /// The one-time store cannot tell whether this token was used: it was
     /// issued before the store's memory began (a restart) or before records
     /// the store dropped. Benign; refused because it cannot be vouched for.
-    /// Issue a new token.
+    /// Issue a new token. Outside a restart it appears only after a node's
+    /// clock stepped back, and then a replay of a used token reads as this
+    /// too: nothing passes, but a run of it is worth a look.
     Forgotten,
     /// The one-time token store could not answer.
     StoreUnavailable,

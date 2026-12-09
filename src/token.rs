@@ -274,7 +274,9 @@ fn tag_matches(
 ) -> bool {
     let mut expected = compute_tag(subkey, header, session, scope);
     // `received` came from the client, so it is the side copied into a `Tag`
-    // (a `Copy` type that is never wiped); the expected tag stays here.
+    // (a `Copy` type that is never wiped). The expected tag is wiped below;
+    // the compare reads it a word at a time through locals that live in
+    // registers in an optimized build.
     let matches = Tag::<TAG_LEN>::try_from(received).is_ok_and(|r| r.ct_eq(&expected));
     // A valid tag for this header and session: do not leave it behind.
     wipe(&mut expected);

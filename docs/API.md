@@ -20,7 +20,7 @@
 
 A task-oriented tour of the API, Tier 1 first. The rustdoc on [docs.rs](https://docs.rs/csrf-sec) is the item-by-item reference. Every `rust` example in this file is compiled and run as a doctest, so it matches the build; lines starting with `#` are setup hidden in rustdoc.
 
-> **Status: `0.11.1`, release candidate.** The API on this page is the 1.0 candidate; `1.0` will freeze it (additions only until `2.0`) and the token format, on the terms in the README. Every cost below is a measurement from [`PERFORMANCE.md`](./PERFORMANCE.md) (Linux, Ryzen 9 9950X3D) unless marked as an estimate.
+> **Status: `1.0.0-rc.1`, release candidate.** The API on this page is the 1.0 candidate; `1.0` will freeze it (additions only until `2.0`) and the token format, on the terms in the README. Every cost below is a measurement from [`PERFORMANCE.md`](./PERFORMANCE.md) (Linux, Ryzen 9 9950X3D) unless marked as an estimate.
 
 - [Setup](#setup)
 - [Tier 1: three calls](#tier-1-three-calls)
@@ -46,7 +46,7 @@ A task-oriented tour of the API, Tier 1 first. The rustdoc on [docs.rs](https://
 
 ```toml
 [dependencies]
-csrf-sec = "0.11"
+csrf-sec = "1.0.0-rc.1"
 ```
 
 `csrf-sec` has one job: decide whether a state-changing request came from your own page, for this session.
@@ -81,13 +81,13 @@ csrf.check(&facts, session_id, submitted)?;
 | Call | Returns | Cost (measured) |
 |---|---|---|
 | `Csrf::generate_key()` | `Result<[u8; 32], Error>` | once, ever: store the key |
-| `Csrf::new(key, own_origin)` | `Result<Csrf, Error>` | 212 ns, once per process |
+| `Csrf::new(key, own_origin)` | `Result<Csrf, Error>` | 238 ns, once per process |
 | `RequestFacts::from_headers(method, lookup)` | `RequestFacts` | reads `Sec-Fetch-Site`, `Origin`, `Referer` |
-| `csrf.issue(session)` | `Result<Token, Error>` | 167 ns; no allocation |
-| `csrf.verify(session, token)` | `Verdict` = `Result<Verified, Rejected>` | 142 ns; no allocation, no lock |
-| `csrf.check(&facts, session, token)` | `Verdict` | 150 ns (`_at`, `Origin` + token); a cross-site refusal 23 ns |
+| `csrf.issue(session)` | `Result<Token, Error>` | 172 ns; no allocation |
+| `csrf.verify(session, token)` | `Verdict` = `Result<Verified, Rejected>` | 136 ns; no allocation, no lock |
+| `csrf.check(&facts, session, token)` | `Verdict` | 151 ns (`_at`, `Origin` + token); a cross-site refusal 22 ns |
 
-Tier 1 calls include a system clock read (and `issue` a pad from `OsRandom`); the `_at` calls are 30 to 55 ns faster (`verify_at` 110 ns against 142 ns, `issue_at` 112 ns against 167 ns). "No allocation" is also measured: a counting-allocator test (`tests/no_alloc.rs`) runs issue, verify, check, and every rejection path and asserts zero allocations, on Linux, macOS, and Windows.
+Tier 1 calls include a system clock read (and `issue` a pad from `OsRandom`); the `_at` calls are 20 to 55 ns faster (`verify_at` 115 ns against 136 ns, `issue_at` 116 ns against 172 ns). "No allocation" is also measured: a counting-allocator test (`tests/no_alloc.rs`) runs issue, verify, check, and every rejection path and asserts zero allocations, on Linux, macOS, and Windows.
 
 `session` and `token` accept anything that is `AsRef<[u8]>`: `&str`, `String`, `&[u8]`, `Vec<u8>`, or a `&Token`. An empty token is reported as `Reason::Missing`; an empty session id can never verify a token (`Reason::Unverifiable`), because a token bound to nothing protects nothing. (Safe methods, and `PolicyOnly` mode without a one-time binding, do not look at the session id.)
 
@@ -178,7 +178,7 @@ impl Csrf {
   ```
 - **Once.** Makes the token one-time; see [One-time tokens](#one-time-tokens).
 
-Cost of a scope or previous session: only failing tokens pay for the extra MACs used to tell the reasons apart, at most two extra keyed BLAKE3 calls (measured: a `bad_mac` with both tried takes 193 ns against 116 ns), so verify work stays fixed and bounded.
+Cost of a scope or previous session: only failing tokens pay for the extra MACs used to tell the reasons apart, at most two extra keyed BLAKE3 calls (measured: a `bad_mac` with both tried takes 192 ns against 112 ns), so verify work stays fixed and bounded.
 
 ## Request policy (layer 1)
 
@@ -221,7 +221,7 @@ impl MethodClass { pub const fn classify(method: &[u8]) -> MethodClass; }
  nothing at all                                -> the token decides (Strict), Unverifiable (PolicyOnly)
 ```
 
-Without Fetch Metadata, an origin is allowed when it equals the own origin or an origin added with `Builder::allow_origin`. The own origin is configured, and `build` refuses one that is empty or malformed (a trailing slash, a missing scheme), so there is always something to compare with; a per-request override that is empty or malformed matches nothing, so the request is refused rather than left to the token. With `Sec-Fetch-Site: same-site` or `cross-site`, only the allowlist counts: the browser has already said another site sent the request, so the site's own origin cannot vouch for it (and with no allowlist the refusal needs no parsing at all). Origins compare scheme and host ASCII case-insensitively, with default ports (`:80` for http and ws, `:443` for https and wss) normalized, anything that is not a well-formed serialized origin refused. A `Referer` with user information (`https://a@b/`) never matches. With nothing to compare against (only possible in `TokenOnly`, where `policy` is advisory), an `Origin` or `Referer` is refused, never left to the token. Values longer than 4 KiB never match. Cost (measured): 1.3 ns on `Sec-Fetch-Site`, 23 ns on a `Referer` match, 37 ns on an `Origin` match, 19 ns for a cross-site refusal; no allocation.
+Without Fetch Metadata, an origin is allowed when it equals the own origin or an origin added with `Builder::allow_origin`. The own origin is configured, and `build` refuses one that is empty or malformed (a trailing slash, a missing scheme), so there is always something to compare with; a per-request override that is empty or malformed matches nothing, so the request is refused rather than left to the token. With `Sec-Fetch-Site: same-site` or `cross-site`, only the allowlist counts: the browser has already said another site sent the request, so the site's own origin cannot vouch for it (and with no allowlist the refusal needs no parsing at all). Origins compare scheme and host ASCII case-insensitively, with default ports (`:80` for http and ws, `:443` for https and wss) normalized, anything that is not a well-formed serialized origin refused. A `Referer` with user information (`https://a@b/`) never matches. With nothing to compare against (only possible in `TokenOnly`, where `policy` is advisory), an `Origin` or `Referer` is refused, never left to the token. Values longer than 4 KiB never match. Cost (measured): 1.2 ns on `Sec-Fetch-Site`, 24 ns on a `Referer` match, 39 ns on an `Origin` match, 22 ns for a cross-site refusal; no allocation.
 
 ```rust
 # use csrf_sec::{Csrf, OriginCheck, Reason, RequestFacts};
@@ -459,7 +459,7 @@ One-time tokens have their own lifetime: one hour by default, or the general lif
 
 The store contract: `consume` **atomically** records the nonce and returns `Ok(true)` only for its first use. `Ok(false)` (already recorded) refuses the request as `AlreadyUsed`; `Err(StoreError::Forgotten)` (the store cannot vouch that it was not used: the token predates the store's memory, or records it dropped) refuses it as `Forgotten`, which is benign; `Err(StoreError::SessionLimit)` refuses it as `TooManyUses`, and any other `Err` as `StoreUnavailable`. Two concurrent calls for one nonce must not both return `Ok(true)`: in a key-value store, set-if-absent with an expiry of `expires_at`.
 
-`MemoryStore` serves one node and tests: 64 shards, each behind its own short-held lock, with all of one session's records in one shard. **Each session may hold at most 64 records at once** (`with_session_limit`), so one session, even an attacker's, cannot fill the store for everyone else; a session at its limit is refused (`TooManyUses`) until its records expire. Each shard holds at most `capacity / 64` (rounded up) records, and a session at most an eighth of a shard whatever its limit, but always at least one record (`session_limit()` reports the limit in force), so in a store of 512 records or more filling a shard takes at least eight sessions: **size the store at 512 times the session limit or more** (32,768 records, about 2 MB, for the default). When a shard or a session is full, expired records are dropped first; if none has expired, the use is refused at once, without scanning, rather than forgetting a used token: a full session as `TooManyUses`, a full shard as `StoreUnavailable`. A dropped record is remembered by its expiry: a later use expiring no later than a dropped record is refused as `AlreadyUsed`, which never refuses a valid token on a clock that only moves forward, and stops a used token from passing again on a node whose clock stepped back after the purge. About 60 bytes per record [est.].
+`MemoryStore` serves one node and tests: 64 shards, each behind its own short-held lock, with all of one session's records in one shard. **Each session may hold at most 64 records at once** (`with_session_limit`), so one session, even an attacker's, cannot fill the store for everyone else; a session at its limit is refused (`TooManyUses`) until its records expire. Each shard holds at most `capacity / 64` (rounded up) records, and a session at most an eighth of a shard whatever its limit, but always at least one record (`session_limit()` reports the limit in force), so in a store of 512 records or more filling a shard takes at least eight sessions: **size the store at 512 times the session limit or more** (32,768 records, about 2 MB, for the default). When a shard or a session is full, expired records are dropped first; if none has expired, the use is refused at once, without scanning, rather than forgetting a used token: a full session as `TooManyUses`, a full shard as `StoreUnavailable`. A dropped record is remembered by its expiry: a later use expiring no later than a dropped record is refused as `Forgotten`, which never refuses a valid token on a clock that only moves forward, and stops a used token from passing again on a node whose clock stepped back after the purge. About 60 bytes per record [est.].
 
 The per-session limit raises the cost of filling the store; it does not remove it. Many sessions (guest sessions are cheap), each using its quota within the one-time lifetime, can still fill a store, after which one-time actions fail closed for everyone until records expire. The shard is chosen by a keyed hash, so an attacker cannot aim at one user's shard. Rate-limit the issuing of one-time tokens per client or account (a gate's job), and alert on `too_many_uses`. Its memory lives in this process only: so that a restart cannot let a used token pass again, it refuses every token issued at or before its start, and `MemoryStore::new` starts one minute ahead of the clock, which also covers a clock that steps back by up to a minute across the restart. A page rendered in the store's first minute must be reloaded. Where the clock can step back further, persist a high-water mark and use `starting_at`. For a cluster, implement `NonceStore` over a store every node reaches (for example, the session store).
 
@@ -523,7 +523,7 @@ assert_eq!(refused.reason(), Reason::Expired);
 
 A `RandomSource` must be a cryptographically secure generator. The pad travels with the token, but it must not be predictable before the response is built: a predictable pad lets a compression attack recover the token again. Tier 1 and Tier 2 use `OsRandom` and the system clock.
 
-`OsRandom` keeps a 2 KiB buffer per thread, refilled in bulk from the OS generator through `mod-rand` (about 90 pads per system call), takes no lock, and wipes the buffer when the thread exits. A 22-byte pad costs 28 ns on Linux (measured; the kernel generator's throughput is the floor) and about 8 ns on Windows. After a `fork` without `exec`, parent and child would share the unused part of the buffer; `OsRandom::refill()` discards it.
+`OsRandom` keeps a 2 KiB buffer per thread, refilled in bulk from the OS generator through `mod-rand` (about 90 pads per system call), takes no lock, and wipes the buffer when the thread exits. A 22-byte pad costs 36 ns on Linux (measured; the kernel generator's throughput is the floor) and about 8 ns on Windows. After a `fork` without `exec`, parent and child would share the unused part of the buffer; `OsRandom::refill()` discards it.
 
 ## Verdicts and reasons
 
@@ -571,7 +571,7 @@ impl Reason {
 
 The reason is decided **after** the MAC: a forged token is never reported as expired, and an expired real token is never reported as forged. Reasons are for logs and scoring (sentinel-sec, bouncer-io); clients get a generic refusal (HTTP 403). A token signed by a retired key passes, with `retired_key()` set.
 
-For detection layers: a forger controls the bytes before the MAC, so a forgery can choose to be reported as `malformed` (a wrong version byte or length), `unknown_key` (a key id the ring does not hold), or `missing`, all of low severity; only a forgery that reaches the MAC is `bad_mac`. Score the rate of non-benign refusals per session (everything except `expired`, `stale_session`, and `already_used` on a double submit), not only `bad_mac`.
+For detection layers: a forger controls the bytes before the MAC, so a forgery can choose to be reported as `malformed` (a wrong version byte or length), `unknown_key` (a key id the ring does not hold), or `missing`, all of low severity; only a forgery that reaches the MAC is `bad_mac`. Score the rate of non-benign refusals per session (everything except `expired`, `stale_session`, `forgotten`, and `already_used` on a double submit), not only `bad_mac`. Expect `forgotten` just after a restart or a deploy; a run of it at any other time means a node's clock stepped back, and some of those tokens may be replays that the store could no longer tell apart.
 
 ```rust
 # use csrf_sec::{Csrf, Reason};
