@@ -116,12 +116,18 @@ An independent review of 0.10.0: no forgery, no pass forged; two low findings an
 - [x] The tag comparison uses crypt-io's `Tag::ct_eq` and the MAC buffers `crypt_io::wipe`; crypt-io floor 1.7 (D-114).
 - [x] README in the portfolio format; `docs/README.md` index; `SECURITY.md` names the supported line.
 
+## v1.0.0-rc.1 - Release candidate (2026-12-09)
+The API and token format 1.0 will freeze, published for use before the freeze. No change to the code since 0.11.1, only to its documentation (D-115, D-116).
+- [x] Names signed off and the integration done (below).
+- [x] The shared one-time store moved to 1.x: it adds an adapter and changes nothing published (D-115).
+- [x] A fifth review, of the changes since 0.10.0: no forgery, no pass, no replay; documentation fixes only (D-116).
+- [ ] The full gate on this commit (below); the results go in `PERFORMANCE.md`.
+
 ## v1.0.0 - Stable
 1.0 freezes the API until 2.0 and the token format for 1.x, and a crates.io version cannot be taken back, so it waits until the API has been used for real. Each item below is required; nothing is ticked on intent.
 
 **Proven in use**
 - [x] **A real integration.** gate-net (sessions) and the web-net adapter use csrf-sec from crates.io, in front of real routes: login, logout, a form, a `fetch` API. Every piece of friction they hit is fixed in a 0.9.x or 0.10 release first. *Done (0.11.1):* gatekeeper-io 0.8.0 (which took over from gate-net) and web-net 0.14.0 both depend on csrf-sec 0.11.1 from crates.io. gatekeeper-io's `tests/web_app.rs` signs in through web-net's `App` (login form, `POST /login`, a signed-in form post, logout) and stops a forged login token; web-net's `tests/actions.rs` covers the `fetch` path, the `x-csrf-token` header with the origin policy. The friction found along the way was fixed in 0.9.4 to 0.11.1.
-- [ ] **A shared one-time store.** A `NonceStore` over a store the gates of several nodes share, set-if-absent with expiry, tested with several nodes consuming the same tokens at once, and the cluster rules (same keys, same `once_lifetime`) checked at deployment. *Progress (0.9.3):* `tests/cluster.rs` proves the set-if-absent contract is enough, with several nodes racing; what remains is the adapter over the real store and the deployment check, both waiting on a real deployment.
 - [x] **The API names, signed off by James.** Every public name is one to live with until 2.0: `Csrf`, `Binding`, `once`, `previous_session`, `check_with`, `no_expiry`, `RequestFacts`, `Reason` names. *Done (2026-12-09):* every public name in 0.11.1 approved as it stands, including the `Reason` log codes, the two wire names (`csrf_token`, `x-csrf-token`) and the feature names; no renames.
 
 **Locked down**
@@ -130,10 +136,12 @@ An independent review of 0.10.0: no forgery, no pass forged; two low findings an
 - [x] **`SECURITY.md`.** Private reporting by email, supported versions, response times. (GitHub's private vulnerability reporting is off for the repository; turning it on is a repository setting for James.)
 
 **Checked again on the final commit**
-- [x] **A third adversarial review**, of everything since the second: no forgery; one replay after a configuration change (`no_expiry` moved the default one-time lifetime), one-time `GET` not checked, rotation grace for long one-time tokens, a clock bound, and doc gaps, all fixed test-first in 0.9.2 (`tests/review.rs`, `r3_*`; PLAN D-092 to D-097). Any code change after this needs its own review before 1.0.
+- [x] **A third adversarial review**, of everything since the second: no forgery; one replay after a configuration change (`no_expiry` moved the default one-time lifetime), one-time `GET` not checked, rotation grace for long one-time tokens, a clock bound, and doc gaps, all fixed test-first in 0.9.2 (`tests/review.rs`, `r3_*`; PLAN D-092 to D-097). Any code change after this needs its own review before 1.0. *Since:* a fifth review covered 0.11.0 and 0.11.1 (D-116).
 - [ ] **Long fuzzing**: hours per target, not the CI smoke run, with no finding. *Last run:* 0.11.1 source, two hours per target, no finding (`verify` 521M executions, `mutate` 344M, `policy` 451M, `once` 69M); repeat on the final commit if the source changes.
 - [ ] **The full gate on the release commit**: all platforms and toolchains, mutation testing over the whole crate, the long constant-time run, benchmarks re-measured and `PERFORMANCE.md` updated, every doc claim still true.
+- [ ] **Time in use on a release candidate**, with nothing found that changes the API or the token format, and the go for 1.0.
 
 **Later, additive in 1.x** (not required for 1.0)
+- A shared one-time store: a `NonceStore` over a store the gates of several nodes share, set-if-absent with expiry, tested with several nodes consuming the same tokens at once, and the cluster rules (same keys, same `once_lifetime`) checked at deployment. `tests/cluster.rs` already proves the set-if-absent contract is enough, with several nodes racing; the adapter and the deployment check wait on a real deployment (moved out of 1.0, D-115).
 - Adapter conformance kit: captured browser header sets for adapters to test against (D-085).
 - Example adapters for common frameworks.

@@ -251,6 +251,12 @@ impl Csrf {
     /// logging or for `PolicyOnly`-style decisions where you handle `NoFacts`
     /// yourself.
     ///
+    /// The policy compares `Origin` and `Referer` with the own origin, so in
+    /// `TokenOnly` mode set one ([`Builder::own_origin`](crate::Builder::own_origin)
+    /// or [`RequestFacts::own_origin`]) before calling this: without it, a
+    /// request from your own site that carries `Origin` but no Fetch Metadata
+    /// is refused as `OriginMismatch`.
+    ///
     /// # Errors
     ///
     /// The [`Rejected`](crate::Rejected) reason when the policy refuses the

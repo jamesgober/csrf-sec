@@ -91,10 +91,10 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-csrf-sec = "0.11"
+csrf-sec = "1.0.0-rc.1"
 
 # Without std (explicit time and randomness):
-csrf-sec = { version = "0.11", default-features = false }
+csrf-sec = { version = "1.0.0-rc.1", default-features = false }
 ```
 
 **Feature recommendations**:
@@ -136,9 +136,9 @@ A refusal carries a reason and a severity hint for your logs and detection layer
 
 | Layer | Stops | Cost (measured) |
 |---|---|---|
-| **Request origin policy.** Script cannot forge `Sec-Fetch-Site`, `Origin`, or `Referer`. | cross-site form posts, `Origin: null` tricks, top-level cross-site POST navigation | 1.3 ns on Fetch Metadata, 23 to 37 ns on `Origin` and `Referer` |
-| **Signed, session-bound token.** | forged and replayed-across-session tokens, tokens taken from another form | verify 110 ns, issue 112 ns |
-| **Per-response masking.** | BREACH-style recovery from compressed pages | 28 ns per pad on Linux, 8 ns on Windows |
+| **Request origin policy.** Script cannot forge `Sec-Fetch-Site`, `Origin`, or `Referer`. | cross-site form posts, `Origin: null` tricks, top-level cross-site POST navigation | 1.2 ns on Fetch Metadata, 24 to 39 ns on `Origin` and `Referer` |
+| **Signed, session-bound token.** | forged and replayed-across-session tokens, tokens taken from another form | verify 115 ns, issue 116 ns |
+| **Per-response masking.** | BREACH-style recovery from compressed pages | 36 ns per pad on Linux, 8 ns on Windows |
 | **Cookie guidance.** `__Host-` prefix, `SameSite=Lax`, `Secure`, `HttpOnly` on the session cookie, applied by your cookie layer. Tokens are never compared to a cookie. | a sibling subdomain planting a session cookie (the prefix, not the MAC, stops this) | none |
 
 Measured on Linux (Ryzen 9 9950X3D); the method and every number are in [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md).
@@ -151,8 +151,8 @@ Cross-site scripting defeats every CSRF defence, because script on the page can 
 
 ## **Status: Release Candidate**
 
-**Current Version:** `0.11.1`, release candidate.
-**Target:** `1.0.0`, after the checklist in [`dev/ROADMAP.md`](./dev/ROADMAP.md), a real integration first among it.
+**Current Version:** `1.0.0-rc.1`, the first 1.0 release candidate. `0.11.1` is the last 0.x release.
+**Target:** `1.0.0`, once this candidate has been in use for a while and the checks in [`dev/ROADMAP.md`](./dev/ROADMAP.md) pass on the final commit.
 
 **What's complete**:
 - **Origin policy and tokens** - Fetch Metadata, `Origin` and `Referer`, session-bound and scoped tokens, masking.
@@ -160,12 +160,13 @@ Cross-site scripting defeats every CSRF defence, because script on the page can 
 - **Rotation** - staged and retired keys, fingerprints.
 - **Verification** - attack tests per threat, fuzzing, timing tests, mutation testing, token vectors checked by an independent implementation, and the design checked point by point against OWASP's CSRF guidance.
 
-**What's planned for v1.0.0**:
-- A real web framework integration, end to end.
-- A shared one-time store over a store several nodes reach.
-- Benchmarks, timing runs, and fuzzing repeated on the final commit.
+**What's left for v1.0.0**:
+- Time in use on this candidate. Anything it turns up ships as another candidate first.
+- Benchmarks, timing runs, and fuzzing repeated on the final commit if the source changes.
 
-**Note on API stability**: before `1.0`, a minor release may still change the API, each with a migration note in `CHANGELOG.md`; patch releases only add. `1.0` freezes the API and the token format until `2.0`.
+**Later in 1.x** (additive): an adapter for a one-time store that several nodes share. The `NonceStore` contract it needs is already tested with several nodes racing.
+
+**Note on API stability**: this candidate is the API and token format that `1.0` freezes until `2.0`. A later candidate changes them only to fix a real problem, with a migration note in `CHANGELOG.md`.
 
 ---
 

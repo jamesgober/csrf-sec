@@ -721,3 +721,22 @@ fn r4_f3_origin_and_referer_whitespace_is_trimmed() {
         .own_origin(" https://shop.example ");
     assert!(c.policy(&facts).is_ok());
 }
+
+/// `policy` in `TokenOnly` without an own origin: a same-site request that
+/// carries `Origin` but no Fetch Metadata is refused, as its docs say; a
+/// per-request own origin fixes it.
+#[test]
+fn r5_policy_needs_an_own_origin_in_token_only() {
+    let c = Csrf::builder()
+        .key(KeyId(0), KEY)
+        .mode(Mode::TokenOnly)
+        .build()
+        .unwrap();
+    let facts = RequestFacts::new("POST").origin("https://example.com");
+    assert_eq!(
+        c.policy(&facts).unwrap_err().reason(),
+        Reason::OriginMismatch
+    );
+    let facts = facts.own_origin("https://example.com");
+    assert!(c.policy(&facts).is_ok());
+}

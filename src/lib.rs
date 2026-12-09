@@ -64,10 +64,10 @@
 //! Issue is one keyed BLAKE3 compression (while the session id and scope
 //! together fit in 56 bytes; longer inputs add a block per 64 bytes), a
 //! 22-byte pad, and a fixed-length constant-time base64url pass; verify is the
-//! same MAC and pass plus a 16-byte constant-time compare: 112 ns and 110 ns
+//! same MAC and pass plus a 16-byte constant-time compare: 116 ns and 115 ns
 //! (measured, Linux, Ryzen 9 9950X3D; the Tier 1 calls add a clock read), no
 //! allocation, no lock. The request policy is byte comparisons on
-//! values the adapter already has: 1.3 ns on Fetch Metadata. Every number is
+//! values the adapter already has: 1.2 ns on Fetch Metadata. Every number is
 //! in `docs/PERFORMANCE.md`.
 //!
 //! ## What it does not stop
@@ -147,6 +147,7 @@ mod tests {
     #[test]
     fn version_matches_manifest() {
         assert_eq!(VERSION, env!("CARGO_PKG_VERSION"));
-        assert_eq!(VERSION.split('.').count(), 3, "expected MAJOR.MINOR.PATCH");
+        let release = VERSION.split('-').next().unwrap_or(VERSION);
+        assert_eq!(release.split('.').count(), 3, "expected MAJOR.MINOR.PATCH");
     }
 }

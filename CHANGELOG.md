@@ -13,6 +13,30 @@
 
 ---
 
+## [1.0.0-rc.1] - 2026-12-09
+
+The first 1.0 release candidate: the API and the token format that 1.0
+freezes until 2.0. The code is the same as 0.11.1, and tokens move freely
+between the two.
+
+### Upgrading
+
+From 0.11, change the version to `"1.0.0-rc.1"`. Nothing else changes.
+Cargo never picks a pre-release from `"0.11"` or `"1"`, so ask for it by name.
+
+### Documentation
+
+- The `MemoryStore` docs and the API guide now say `forgotten` for a token the
+  store cannot vouch for (issued before it started, or after a record it
+  dropped). They still said `already_used`, the reason before 0.11.0.
+- The scoring advice lists `forgotten` with the benign reasons, and
+  `Reason::Forgotten` says when a run of it is worth a look: outside a
+  restart it means a node's clock stepped back.
+- `Csrf::policy` says that in `TokenOnly` mode it needs an own origin to
+  compare `Origin` and `Referer` with.
+- Performance figures measured again on this release.
+- `SECURITY.md` supports the 1.0 candidates and 0.11.x.
+
 ## [0.11.1] - 2026-11-29
 
 ### Security
@@ -575,7 +599,8 @@ The scaffold and the plan. No functional code yet.
   keys and rotation, verdicts, threats T1-T15, architecture, ecosystem, open
   decisions, decision log), `dev/DIRECTIVES.md`, and `dev/ROADMAP.md`.
 
-[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/jamesgober/csrf-sec/compare/v0.11.1...v1.0.0-rc.1
 [0.11.1]: https://github.com/jamesgober/csrf-sec/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/jamesgober/csrf-sec/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/jamesgober/csrf-sec/compare/v0.9.4...v0.10.0
