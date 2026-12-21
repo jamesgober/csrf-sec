@@ -13,6 +13,23 @@
 
 ---
 
+## [1.0.0] - 2026-12-21
+
+The first stable release. The API is frozen until 2.0, with new items only in
+1.x, and the token format is frozen for 1.x. The code is the same as
+1.0.0-rc.1 and 0.11.1; only the version changes, and tokens move freely
+between all three.
+
+### Upgrading
+
+Change the version to `"1"`. Nothing else changes, from 1.0.0-rc.1 or from
+0.11.
+
+### Support
+
+- `SECURITY.md`: 1.x gets security fixes as patch releases. 0.11.x gets them
+  until 2027-03-21. The release candidates are replaced by 1.0.0.
+
 ## [1.0.0-rc.1] - 2026-12-09
 
 The first 1.0 release candidate: the API and the token format that 1.0
@@ -599,7 +616,8 @@ The scaffold and the plan. No functional code yet.
   keys and rotation, verdicts, threats T1-T15, architecture, ecosystem, open
   decisions, decision log), `dev/DIRECTIVES.md`, and `dev/ROADMAP.md`.
 
-[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/jamesgober/csrf-sec/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jamesgober/csrf-sec/compare/v1.0.0-rc.1...v1.0.0
 [1.0.0-rc.1]: https://github.com/jamesgober/csrf-sec/compare/v0.11.1...v1.0.0-rc.1
 [0.11.1]: https://github.com/jamesgober/csrf-sec/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/jamesgober/csrf-sec/compare/v0.10.0...v0.11.0
