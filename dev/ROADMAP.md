@@ -123,7 +123,7 @@ The API and token format 1.0 will freeze, published for use before the freeze. N
 - [x] A fifth review, of the changes since 0.10.0: no forgery, no pass, no replay; documentation fixes only (D-116).
 - [x] The full gate on this release: CI on every platform and toolchain; mutation testing over the whole crate, 787 mutants, 714 caught, 73 unviable, none missed; the constant-time tests at 2,000,000 samples per class, |t| 1.20 (decoding) and 1.39 (tag comparison) against 4.5; benchmarks measured again and `PERFORMANCE.md` updated; the docs' claims checked against them. Fuzzing: two hours per target on the 0.11.1 code, which this release does not change.
 
-## v1.0.0 - Stable
+## v1.0.0 - Stable (DONE, 2026-12-21)
 1.0 freezes the API until 2.0 and the token format for 1.x, and a crates.io version cannot be taken back, so it waits until the API has been used for real. Each item below is required; nothing is ticked on intent.
 
 **Proven in use**
@@ -137,9 +137,9 @@ The API and token format 1.0 will freeze, published for use before the freeze. N
 
 **Checked again on the final commit**
 - [x] **A third adversarial review**, of everything since the second: no forgery; one replay after a configuration change (`no_expiry` moved the default one-time lifetime), one-time `GET` not checked, rotation grace for long one-time tokens, a clock bound, and doc gaps, all fixed test-first in 0.9.2 (`tests/review.rs`, `r3_*`; PLAN D-092 to D-097). Any code change after this needs its own review before 1.0. *Since:* a fifth review covered 0.11.0 and 0.11.1 (D-116).
-- [ ] **Long fuzzing**: hours per target, not the CI smoke run, with no finding. *Last run:* 0.11.1 source, two hours per target, no finding (`verify` 521M executions, `mutate` 344M, `policy` 451M, `once` 69M); repeat on the final commit if the source changes. 1.0.0-rc.1 changed only comments and docs in `src/`.
-- [ ] **The full gate on the release commit**: all platforms and toolchains, mutation testing over the whole crate, the long constant-time run, benchmarks re-measured and `PERFORMANCE.md` updated, every doc claim still true. *Last run:* 1.0.0-rc.1, all passed (above); run again on 1.0.0 if anything changes.
-- [ ] **Time in use on a release candidate**, with nothing found that changes the API or the token format, and the go for 1.0.
+- [x] **Long fuzzing**: hours per target, not the CI smoke run, with no finding. *Last run:* 0.11.1 source, two hours per target, no finding (`verify` 521M executions, `mutate` 344M, `policy` 451M, `once` 69M); repeat on the final commit if the source changes. 1.0.0-rc.1 changed only comments and docs in `src/`, and 1.0.0 changes nothing in `src/`.
+- [x] **The full gate on the release commit**: all platforms and toolchains, mutation testing over the whole crate, the long constant-time run, benchmarks re-measured and `PERFORMANCE.md` updated, every doc claim still true. *Last run:* 1.0.0-rc.1, all passed (above); 1.0.0 changes only the version and its docs, so those results hold; the local gate and CI ran again on the 1.0.0 commit.
+- [x] **Time in use on a release candidate**, with nothing found that changes the API or the token format, and the go for 1.0. *Done (2026-12-21):* 1.0.0-rc.1 in production use behind web-net 0.16 and gatekeeper-io 0.10 since 2026-12-11 with nothing reported; weekly mutation testing green; James gave the go (D-117).
 
 **Later, additive in 1.x** (not required for 1.0)
 - A shared one-time store: a `NonceStore` over a store the gates of several nodes share, set-if-absent with expiry, tested with several nodes consuming the same tokens at once, and the cluster rules (same keys, same `once_lifetime`) checked at deployment. `tests/cluster.rs` already proves the set-if-absent contract is enough, with several nodes racing; the adapter and the deployment check wait on a real deployment (moved out of 1.0, D-115).
